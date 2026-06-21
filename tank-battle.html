@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>坦克大战</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: Arial, sans-serif;
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background-color: #2a2a2a;
+            border: 2px solid #555;
+            overflow: hidden;
+        }
+
+        #player-tank {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background-color: #4CAF50;
+            border-radius: 5px;
+            transition: transform 0.1s;
+        }
+
+        .bullet {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background-color: #FFD700;
+            border-radius: 50%;
+        }
+
+        .enemy {
+            position: absolute;
+            width: 35px;
+            height: 35px;
+            background-color: #F44336;
+            border-radius: 5px;
+        }
+
+        #score {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            font-size: 20px;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            color: white;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="player-tank"></div>
+        <div id="score">分数: 0</div>
+        <div id="controls">
+            使用 WASD 或方向键移动<br>
+            空格键射击
+        </div>
+    </div>
+
+    <script>
+        const gameContainer = document.getElementById('game-container');
+        const playerTank = document.getElementById('player-tank');
+        const scoreElement = document.getElementById('score');
+
+        let playerX = 400;
+        let playerY = 500;
+        let playerAngle = 0;
+        let score = 0;
+        let bullets = [];
+        let enemies = [];
+        let keys = {};
+
+        // 初始化玩家坦克位置
+        playerTank.style.left = playerX + 'px';
+        playerTank.style.top = playerY + 'px';
+
+        // 键盘事件监听
+        document.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+            if (e.key === ' ') {
+                e.preventDefault();
+                shoot();
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+        // 射击函数
+        function shoot() {
+            const bullet = document.createElement('div');
+            bullet.className = 'bullet';
+            bullet.style.left = (playerX + 20) + 'px';
+            bullet.style.top = (playerY + 20) + 'px';
+            gameContainer.appendChild(bullet);
+            bullets.push({
+                element: bullet,
+                x: playerX + 20,
+                y: playerY + 20,
+                vx: Math.sin(playerAngle) * 8,
+                vy: -Math.cos(playerAngle) * 8
+            });
+        }
+
+        // 创建敌人
+        function createEnemy() {
+            const enemy = document.createElement('div');
+            enemy.className = 'enemy';
+            const x = Math.random() * 750;
+            const y = Math.random() * 200;
+            enemy.style.left = x + 'px';
+            enemy.style.top = y + 'px';
+            gameContainer.appendChild(enemy);
+            enemies.push({
+                element: enemy,
+                x: x,
+                y: y,
+                vx: (Math.random() - 0.5) * 2,
+                vy: (Math.random() - 0.5) * 2
+            });
+        }
+
+        // 游戏主循环
+        function gameLoop() {
+            // 玩家移动
+            if (keys['w'] || keys['arrowup']) {
+                playerY -= 5;
+                playerAngle = -Math.PI / 2;
+            }
+            if (keys['s'] || keys['arrowdown']) {
+                playerY += 5;
+                playerAngle = Math.PI / 2;
+            }
+            if (keys['a'] || keys['arrowleft']) {
+                playerX -= 5;
+                playerAngle = Math.PI;
+            }
+            if (keys['d'] || keys['arrowright']) {
+                playerX += 5;
+                playerAngle = 0;
+            }
+
+            // 限制玩家在游戏区域内
+            playerX = Math.max(0, Math.min(760, playerX));
+            playerY = Math.max(0, Math.min(560, playerY));
+
+            // 更新玩家坦克位置和旋转
+            playerTank.style.left = playerX + 'px';
+            playerTank.style.top = playerY + 'px';
+            playerTank.style.transform = `rotate(${playerAngle * 180 / Math.PI}deg)`;
+
+            // 更新子弹位置
+            bullets = bullets.filter(bullet => {
+                bullet.x += bullet.vx;
+                bullet.y += bullet.vy;
+                bullet.element.style.left = bullet.x + 'px';
+                bullet.element.style.top = bullet.y + 'px';
+
+                // 检查子弹是否超出边界
+                if (bullet.x < 0 || bullet.x > 800 || bullet.y < 0 || bullet.y > 600) {
+                    bullet.element.remove();
+                    return false;
+                }
+
+                return true;
+            });
+
+            // 更新敌人位置
+            enemies.forEach(enemy => {
+                enemy.x += enemy.vx;
+                enemy.y += enemy.vy;
+
+                // 边界反弹
+                if (enemy.x <= 0 || enemy.x >= 765) enemy.vx *= -1;
+                if (enemy.y <= 0 || enemy.y >= 565) enemy.vy *= -1;
+
+                enemy.element.style.left = enemy.x + 'px';
+                enemy.element.style.top = enemy.y + 'px';
+            });
+
+            // 碰撞检测
+            bullets.forEach((bullet, bulletIndex) => {
+                enemies.forEach((enemy, enemyIndex) => {
+                    if (Math.abs(bullet.x - (enemy.x + 17.5)) < 20 &&
+                        Math.abs(bullet.y - (enemy.y + 17.5)) < 20) {
+                        // 击中敌人
+                        bullet.element.remove();
+                        enemy.element.remove();
+                        bullets.splice(bulletIndex, 1);
+                        enemies.splice(enemyIndex, 1);
+                        score += 10;
+                        scoreElement.textContent = `分数: ${score}`;
+
+                        // 创建新敌人
+                        setTimeout(createEnemy, 1000);
+                    }
+                });
+            });
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 初始化游戏
+        for (let i = 0; i < 3; i++) {
+            createEnemy();
+        }
+        gameLoop();
+    </script>
+</body>
+</html>
